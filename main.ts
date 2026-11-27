@@ -1,49 +1,61 @@
-// news-image-20261127 v3 entrypoint (Node 22, standard library only).
-// The front page is rendered ahead of time by render.py into entry.png
-// beside this file; the grader sandbox has no image libraries, so this
-// program's only job is to place those exact bytes at the output path.
-// Local test:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// news-image-20261127 v4 entrypoint: copy the rendered entry.png beside
+// this file to the grader output directory (Node 22, stdlib only).
+// Local check: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const src = join(here, "entry.png");
-const dest = join(outDir, "entry.png");
-const MAX_BYTES = 1024 * 1024; // 1 MiB hard limit for the entry image
-const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const src = new URL('./entry.png', import.meta.url);
+const destDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-function fail(message: string): never {
-  throw new Error(`entry.png validation failed: ${message}`);
+function fail(msg: string): never {
+  console.error(`entry.png validation failed: ${msg}`);
+  process.exit(1);
 }
 
-// Validate the pre-rendered image before copying anything, so a missing,
-// empty, oversized or corrupt asset fails loudly instead of producing a
-// silently wrong (or missing) output.
-if (!existsSync(src)) fail(`file not found: ${src}`);
-const size = statSync(src).size;
-if (size === 0) fail(`file is empty: ${src}`);
-if (size > MAX_BYTES) fail(`file is ${size} bytes, exceeds ${MAX_BYTES} byte (1 MiB) limit`);
-if (size < 24) fail(`file is ${size} bytes, too small to contain a PNG IHDR header`);
-
-const buf = readFileSync(src);
-if (buf.length !== size) fail(`read ${buf.length} bytes but stat reported ${size} bytes`);
-for (let i = 0; i < PNG_MAGIC.length; i++) {
-  if (buf[i] !== PNG_MAGIC[i]) {
-    fail(`bad PNG magic at byte ${i}: got 0x${buf[i].toString(16).padStart(2, "0")}, expected 0x${PNG_MAGIC[i].toString(16).padStart(2, "0")}`);
-  }
+const srcPath = fileURLToPath(src);
+if (!existsSync(srcPath)) {
+  fail(`file not found at ${srcPath}`);
 }
-const ihdrType = buf.toString("ascii", 12, 16);
-if (ihdrType !== "IHDR") fail(`first chunk is "${ihdrType}", expected "IHDR"`);
-const width = buf.readUInt32BE(16);
-const height = buf.readUInt32BE(20);
-if (width !== 1024 || height !== 1024) fail(`dimensions are ${width}x${height}, expected 1024x1024`);
 
-mkdirSync(outDir, { recursive: true });
-copyFileSync(src, dest);
+const stat = statSync(srcPath);
+if (!stat.isFile()) {
+  fail(`not a regular file: ${srcPath}`);
+}
 
-// Confirm the copy is complete: a truncated output must not pass as success.
-const destSize = statSync(dest).size;
-if (destSize !== size) fail(`output is ${destSize} bytes, expected ${size} bytes (copy truncated)`);
+const MAX_BYTES = 1048576; // 1 MiB
+if (stat.size > MAX_BYTES) {
+  fail(`file too large: ${stat.size} bytes exceeds ${MAX_BYTES} bytes (1 MiB)`);
+}
+if (stat.size === 0) {
+  fail('file is empty (0 bytes)');
+}
+
+const data = readFileSync(srcPath);
+
+// PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+if (data.length < PNG_MAGIC.length || !data.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
+  fail('not a PNG file (invalid magic bytes)');
+}
+
+// IHDR must follow immediately: length(4) + "IHDR"(4) + width(4 BE) + height(4 BE)
+if (data.length < 24) {
+  fail('file too short to contain PNG IHDR header');
+}
+const ihdrType = data.toString('ascii', 12, 16);
+if (ihdrType !== 'IHDR') {
+  fail(`first chunk is not IHDR (found "${ihdrType}")`);
+}
+const width = data.readUInt32BE(16);
+const height = data.readUInt32BE(20);
+const MAX_DIM = 1024;
+if (width === 0 || height === 0) {
+  fail(`invalid PNG dimensions: ${width}x${height}`);
+}
+if (width > MAX_DIM || height > MAX_DIM) {
+  fail(`PNG dimensions ${width}x${height} exceed ${MAX_DIM}x${MAX_DIM}`);
+}
+
+copyFileSync(src, join(destDir, 'entry.png'));
