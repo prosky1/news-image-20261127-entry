@@ -1,102 +1,94 @@
-// news-image-20261127 entrypoint (reviser rewrite, from RULES.txt only)
-// Contract (RULES.txt): write one image to /output/entry.png (or
-// $MAKEFUN_OUTPUT_DIR/entry.png when set); PNG or JPEG told apart by
-// first bytes; at most 1 MiB and at most 1024x1024; a whole image;
-// both runs must write the same bytes. Standard library only.
-// Strategy: ship the finished picture beside this file as entry.png
-// and relay its bytes verbatim to the output directory.
+// Entry program for news-image-20261127 (simple-13nov candidate).
+//
+// The repository ships the finished picture as entry.png beside this file.
+// This program validates that picture against the competition gate
+// (PNG by its first bytes, at most 1 MiB, at most 1024x1024) and copies it
+// byte for byte to the output directory as entry.png. Standard library only.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MAX_BYTES = 1048576; // 1 MiB, per RULES.txt
-const MAX_DIMENSION = 1024;
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_BYTES = 1048576; // 1 MiB
+const MAX_SIDE = 1024;
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-interface EntryPaths {
-  sourceFile: string;
-  outputFile: string;
-  outputDir: string;
-}
-
-interface LoadedImage {
-  bytes: Buffer;
-  byteLength: number;
-}
-
-function resolvePaths(): EntryPaths {
+function sourceImagePath(): string {
+  // The picture sits next to this program in the repository.
   const here = dirname(fileURLToPath(import.meta.url));
-  const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  return {
-    sourceFile: join(here, "entry.png"),
-    outputDir,
-    outputFile: join(outputDir, "entry.png"),
-  };
+  return join(here, "entry.png");
 }
 
-function loadSourceImage(sourceFile: string): LoadedImage {
-  const bytes = readFileSync(sourceFile);
-  if (bytes.byteLength === 0) {
-    throw new Error(`source image is empty: ${sourceFile}`);
+function outputImagePath(): string {
+  const dir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+  mkdirSync(dir, { recursive: true });
+  return join(dir, "entry.png");
+}
+
+function inspectPng(bytes: Buffer): { width: number; height: number } {
+  if (bytes.length === 0) {
+    throw new Error("entry.png is empty");
   }
-  return { bytes, byteLength: bytes.byteLength };
+  if (bytes.length > MAX_BYTES) {
+    throw new Error(`entry.png is ${bytes.length} bytes, over the 1 MiB cap`);
+  }
+  for (let i = 0; i < PNG_MAGIC.length; i++) {
+    if (bytes[i] !== PNG_MAGIC[i]) {
+      throw new Error("entry.png does not start with the PNG signature");
+    }
+  }
+  // The first chunk must be IHDR: length(4) + "IHDR"(4) + width(4) + height(4).
+  if (bytes.length < 24 || bytes.toString("ascii", 12, 16) !== "IHDR") {
+    throw new Error("entry.png has no IHDR chunk where one belongs");
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
+    throw new Error(`entry.png is ${width}x${height}, outside 1..1024 a side`);
+  }
+  return { width, height };
 }
 
-function sha256Hex(bytes: Buffer): string {
+function sha256(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function readPngDimensions(bytes: Buffer): { width: number; height: number } {
-  // PNG layout: 8-byte signature, then IHDR chunk:
-  // length(4) "IHDR"(4) width(4 BE) height(4 BE) ...
-  if (bytes.byteLength < 24) {
-    throw new Error("PNG too short to hold an IHDR chunk");
+// The gate wants a whole image: walk the chunks and require the stream to
+// end with IEND, so a truncated file never reaches the output.
+function assertWholePng(bytes: Buffer): void {
+  let offset = PNG_MAGIC.length;
+  let sawIend = false;
+  while (offset + 12 <= bytes.length) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.toString("ascii", offset + 4, offset + 8);
+    offset += 12 + length; // length field + type + data + CRC
+    if (type === "IEND") {
+      sawIend = true;
+      break;
+    }
   }
-  const chunkType = bytes.toString("ascii", 12, 16);
-  if (chunkType !== "IHDR") {
-    throw new Error(`first PNG chunk is ${chunkType}, expected IHDR`);
-  }
-  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-}
-
-function inspectImage(image: LoadedImage): void {
-  if (image.byteLength === 0) {
-    throw new Error("image has no bytes");
-  }
-  if (image.byteLength > MAX_BYTES) {
-    throw new Error(`image is ${image.byteLength} bytes, over the 1 MiB limit`);
-  }
-  if (!image.bytes.subarray(0, PNG_SIGNATURE.byteLength).equals(PNG_SIGNATURE)) {
-    throw new Error("image does not start with the PNG signature");
-  }
-  const { width, height } = readPngDimensions(image.bytes);
-  if (width === 0 || height === 0 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
-    throw new Error(`PNG dimensions ${width}x${height} outside 1..${MAX_DIMENSION}`);
+  if (!sawIend || offset !== bytes.length) {
+    throw new Error("entry.png is not a whole PNG (chunk walk did not end at IEND)");
   }
 }
 
-function verifyWrittenCopy(paths: EntryPaths, image: LoadedImage): void {
-  const written = readFileSync(paths.outputFile);
-  const expected = sha256Hex(image.bytes);
-  const actual = sha256Hex(written);
-  if (actual !== expected) {
-    throw new Error(`output sha256 ${actual} does not match input ${expected}`);
+function main(): void {
+  const src = sourceImagePath();
+  const bytes = readFileSync(src);
+  const { width, height } = inspectPng(bytes);
+  assertWholePng(bytes);
+  const dst = outputImagePath();
+  writeFileSync(dst, bytes);
+  // Read the copy back and prove it is the same bytes, so the two grader
+  // runs of this program cannot drift apart unnoticed.
+  const written = readFileSync(dst);
+  if (sha256(written) !== sha256(bytes)) {
+    throw new Error("written entry.png does not match the source bytes");
   }
+  console.log(
+    `entry.png: ${bytes.length} bytes, ${width}x${height}, sha256 ${sha256(bytes)} -> ${dst}`,
+  );
 }
 
-function persistImage(paths: EntryPaths, image: LoadedImage): void {
-  mkdirSync(paths.outputDir, { recursive: true });
-  writeFileSync(paths.outputFile, image.bytes);
-}
-
-function run(): void {
-  const paths = resolvePaths();
-  const image = loadSourceImage(paths.sourceFile);
-  inspectImage(image);
-  persistImage(paths, image);
-  verifyWrittenCopy(paths, image);
-}
-
-run();
+main();
