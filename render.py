@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""news-image-20261127 v5 - top-10 pattern build (PIL, 1024x1024).
+"""news-image-20261127 v6 - finalist-polish candidate (PIL, 1024x1024).
 
-Slate: work/slate27-v5.md (49 stories, 9 regions). Pattern: TOP10_STUDY27-v5.md.
-Leads: Kuwait CLAIM / Thanksgiving storm 961,000 / Gaza 10 Thu + shelling Fri.
-Kubu A dating: happened or first reported Fri 27 Nov 2026 in any time zone,
-component dates printed honestly on each card.
+Fresh render written from work/slate27-v5.md (49 stories, 9 regions).
+Top-10 permanent pattern unchanged; leads Kuwait / Storm / Gaza.
+Polishes from work/FINALIST_STUDY26.md:
+ 1) 3 lead numbers dominate the stat sidebar.
+ 2) Dark high-contrast lead scenes + big number overlays (r01/r02 style).
+ 3) Medium decks get a second line.
+ 4) DATE CHECK opens with LEFT OUT, no defensive opener.
+ 5) Map pins enlarged.
 """
 import math
 import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+SIZE = 1024
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "entry.png")
 
 CREAM = (246, 240, 224)
 PAPER = (252, 249, 240)
@@ -20,6 +25,7 @@ NAVY = (13, 32, 64)
 NAVY2 = (22, 52, 96)
 RED = (168, 38, 32)
 GOLD = (201, 149, 40)
+GOLD_L = (255, 205, 90)
 INK = (26, 26, 26)
 GREY = (90, 86, 76)
 LINE = (60, 56, 48)
@@ -37,7 +43,7 @@ def F(path, size):
     return ImageFont.truetype(path, int(size))
 
 
-img = Image.new("RGB", (W, H), CREAM)
+img = Image.new("RGB", (SIZE, SIZE), CREAM)
 d = ImageDraw.Draw(img)
 
 
@@ -84,12 +90,30 @@ def badge(x, y, label, font):
 
 def pin(cx, cy, n, r=9):
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=RED, outline=WHITE, width=2)
-    f = F(SANS_B, 10 if n < 10 else 9)
-    d.text((cx - tw(str(n), f) / 2, cy - 6), str(n), font=f, fill=WHITE)
+    f = F(SANS_B, 11 if n < 10 else 10) if r >= 10 else F(SANS_B, 10 if n < 10 else 9)
+    d.text((cx - tw(str(n), f) / 2, cy - (6 if r < 10 else 7)), str(n), font=f, fill=WHITE)
 
 
-# ---------------- flat scene illustrations (no letters inside scenes) ----------------
-def scene(x0, y0, x1, y1, kind):
+def burst(cx, cy, r_out, r_in, n=16, squash=0.7):
+    pts = []
+    for i in range(n):
+        a = i * math.pi / (n / 2)
+        r = r_out if i % 2 == 0 else r_in
+        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r * squash))
+    d.polygon(pts, fill=(255, 140, 40), outline=(170, 70, 10))
+    d.ellipse([cx - 6, cy - 4, cx + 6, cy + 4], fill=(255, 212, 84))
+
+
+def overlay_bar(x0, y1, x1, text, font_size=12):
+    """Dark strip at the bottom of a lead scene with a big number label."""
+    bar_h = 17
+    d.rectangle([x0, y1 - bar_h, x1, y1], fill=(8, 14, 28))
+    f = F(SANS_B, font_size)
+    d.text(((x0 + x1 - tw(text, f)) / 2, y1 - bar_h + 2), text, font=f, fill=GOLD_L)
+
+
+# ---------------- scenes (flat vector, no letters except lead overlays) ----------------
+def scene(x0, y0, x1, y1, kind, overlay=None):
     w, h = x1 - x0, y1 - y0
 
     def X(f):
@@ -98,74 +122,58 @@ def scene(x0, y0, x1, y1, kind):
     def Y(f):
         return y0 + h * f
 
-    if kind == "drone":
-        d.rectangle([x0, y0, x1, y1], fill=(240, 190, 110), outline=LINE, width=2)
-        d.rectangle([x0, Y(0.58), x1, y1], fill=(214, 150, 72))
-        d.ellipse([X(0.82), Y(0.06), X(0.93), Y(0.40)], fill=(255, 222, 120), outline=(180, 130, 40), width=2)
-        d.polygon([(x0, y1), (X(0.30), Y(0.64)), (X(0.55), y1)], fill=(198, 130, 60))
-        d.polygon([(X(0.45), y1), (X(0.74), Y(0.68)), (x1, y1)], fill=(188, 120, 54))
+    if kind == "drone":  # Kuwait — dark night desert, high contrast
+        d.rectangle([x0, y0, x1, y1], fill=(16, 26, 48), outline=LINE, width=2)
+        d.ellipse([X(0.80), Y(0.05), X(0.92), Y(0.34)], fill=(250, 230, 150), outline=(180, 150, 60), width=2)
+        d.polygon([(x0, y1), (X(0.32), Y(0.62)), (X(0.58), y1)], fill=(92, 64, 30))
+        d.polygon([(X(0.44), y1), (X(0.74), Y(0.66)), (x1, y1)], fill=(74, 52, 26))
         bx = X(0.20)
-        d.polygon([(bx - 3, y1), (bx, Y(0.36)), (bx + 3, y1)], fill=NAVY)
-        d.chord([bx - w * 0.09, Y(0.08), bx + w * 0.09, Y(0.44)], 0, 180, fill=NAVY, outline=INK, width=2)
-        d.line([bx, Y(0.26), bx + w * 0.055, Y(0.13)], fill=NAVY, width=3)
-        d.ellipse([bx + w * 0.045, Y(0.10), bx + w * 0.065, Y(0.16)], fill=NAVY)
-        d.rectangle([X(0.36), Y(0.68), X(0.50), y1], fill=(122, 98, 72), outline=INK, width=2)
-        d.rectangle([X(0.40), Y(0.76), X(0.43), Y(0.88)], fill=(62, 50, 38))
-        d.rectangle([X(0.45), Y(0.76), X(0.48), Y(0.88)], fill=(62, 50, 38))
-        cx, cy = X(0.66), Y(0.28)
-        d.ellipse([cx - 15, cy - 4, cx + 15, cy + 4], fill=INK)
-        d.line([cx - 20, cy - 9, cx + 20, cy - 9], fill=INK, width=3)
-        d.ellipse([cx - 24, cy - 12, cx - 17, cy - 7], fill=INK)
-        d.ellipse([cx + 17, cy - 12, cx + 24, cy - 7], fill=INK)
-        pts = []
-        for i in range(16):
-            a = i * math.pi / 8
-            r = 15 if i % 2 == 0 else 6.5
-            pts.append((cx + math.cos(a) * r, cy + h * 0.36 + math.sin(a) * r * 0.65))
-        d.polygon(pts, fill=(255, 140, 40), outline=(170, 70, 10))
-        d.ellipse([cx - 6, cy + h * 0.36 - 4, cx + 6, cy + h * 0.36 + 4], fill=(255, 212, 84))
-    elif kind == "storm":
-        d.rectangle([x0, y0, x1, y1], fill=(38, 52, 84), outline=LINE, width=2)
-        d.ellipse([X(0.08), Y(0.06), X(0.56), Y(0.44)], fill=(22, 32, 56), outline=(10, 16, 30), width=2)
-        d.ellipse([X(0.44), Y(0.02), X(0.94), Y(0.40)], fill=(22, 32, 56), outline=(10, 16, 30), width=2)
-        d.polygon([(X(0.53), Y(0.34)), (X(0.44), Y(0.64)), (X(0.52), Y(0.64)),
-                   (X(0.44), Y(0.88)), (X(0.63), Y(0.58)), (X(0.55), Y(0.58))],
+        d.polygon([(bx - 3, y1), (bx, Y(0.34)), (bx + 3, y1)], fill=(210, 220, 235))
+        d.chord([bx - w * 0.09, Y(0.06), bx + w * 0.09, Y(0.42)], 0, 180, fill=(210, 220, 235), outline=INK, width=2)
+        d.line([bx, Y(0.24), bx + w * 0.055, Y(0.11)], fill=(210, 220, 235), width=3)
+        d.ellipse([bx + w * 0.045, Y(0.08), bx + w * 0.065, Y(0.14)], fill=(255, 205, 40))
+        d.rectangle([X(0.36), Y(0.66), X(0.50), y1], fill=(40, 44, 58), outline=INK, width=2)
+        d.rectangle([X(0.40), Y(0.74), X(0.43), Y(0.86)], fill=(255, 205, 90))
+        d.rectangle([X(0.45), Y(0.74), X(0.48), Y(0.86)], fill=(255, 205, 90))
+        cx, cy = X(0.66), Y(0.26)
+        d.ellipse([cx - 15, cy - 4, cx + 15, cy + 4], fill=(235, 240, 248), outline=INK, width=1)
+        d.line([cx - 20, cy - 9, cx + 20, cy - 9], fill=(235, 240, 248), width=3)
+        d.ellipse([cx - 24, cy - 12, cx - 17, cy - 7], fill=(235, 240, 248))
+        d.ellipse([cx + 17, cy - 12, cx + 24, cy - 7], fill=(235, 240, 248))
+        burst(cx, cy + h * 0.34, 15, 6.5)
+    elif kind == "storm":  # New York — dark storm, blackout skyline
+        d.rectangle([x0, y0, x1, y1], fill=(12, 20, 40), outline=LINE, width=2)
+        d.ellipse([X(0.06), Y(0.04), X(0.56), Y(0.42)], fill=(8, 12, 26), outline=(4, 6, 14), width=2)
+        d.ellipse([X(0.42), Y(0.0), X(0.96), Y(0.38)], fill=(8, 12, 26), outline=(4, 6, 14), width=2)
+        d.polygon([(X(0.53), Y(0.32)), (X(0.44), Y(0.60)), (X(0.52), Y(0.60)),
+                   (X(0.44), Y(0.82)), (X(0.63), Y(0.54)), (X(0.55), Y(0.54))],
                   fill=(255, 205, 40), outline=(180, 140, 10), width=2)
         for i in range(7):
             rx = X(0.10 + i * 0.12)
-            d.line([rx, Y(0.50), rx - 6, Y(0.72)], fill=(140, 180, 220), width=2)
+            d.line([rx, Y(0.48), rx - 6, Y(0.68)], fill=(150, 190, 230), width=2)
         for (bx, bw, bh) in [(0.02, 0.10, 0.22), (0.14, 0.08, 0.30), (0.24, 0.11, 0.20),
                              (0.62, 0.09, 0.28), (0.73, 0.12, 0.20), (0.87, 0.10, 0.26)]:
-            d.rectangle([X(bx), Y(1 - bh), X(bx + bw), y1], fill=(14, 20, 36), outline=(6, 8, 16), width=2)
-        # dark windows = power out
-        for (bx, bw, bh) in [(0.14, 0.08, 0.30), (0.62, 0.09, 0.28)]:
-            d.rectangle([X(bx + 0.02), Y(1 - bh + 0.06), X(bx + 0.04), Y(1 - bh + 0.12)], fill=(40, 52, 76))
-    elif kind == "gaza":
-        d.rectangle([x0, y0, x1, y1], fill=(206, 178, 140), outline=LINE, width=2)
-        d.rectangle([x0, Y(0.86), x1, y1], fill=(122, 102, 82))
+            d.rectangle([X(bx), Y(1 - bh), X(bx + bw), y1], fill=(4, 6, 14), outline=(0, 0, 4), width=2)
+        d.rectangle([X(0.16), Y(0.76), X(0.18), Y(0.82)], fill=(50, 64, 92))
+        d.rectangle([X(0.64), Y(0.78), X(0.66), Y(0.84)], fill=(50, 64, 92))
+    elif kind == "gaza":  # Gaza — dusk silhouettes, lit windows, burst
+        d.rectangle([x0, y0, x1, y1], fill=(38, 34, 48), outline=LINE, width=2)
+        d.rectangle([x0, Y(0.86), x1, y1], fill=(20, 18, 26))
         blds = [(0.03, 0.13, 0.55), (0.19, 0.14, 0.76), (0.36, 0.13, 0.60),
                 (0.52, 0.15, 0.86), (0.70, 0.13, 0.56), (0.86, 0.12, 0.70)]
         for i, (bx, bw, bh) in enumerate(blds):
-            col = (106, 93, 81) if i % 2 == 0 else (88, 77, 67)
+            col = (52, 48, 62) if i % 2 == 0 else (40, 37, 50)
             d.rectangle([X(bx), Y(1 - bh), X(bx + bw), Y(0.90)], fill=col, outline=INK, width=2)
             for wy in (0.10, 0.26, 0.42):
                 if 1 - bh + wy + 0.08 < 0.90:
-                    d.rectangle([X(bx + 0.03), Y(1 - bh + wy), X(bx + 0.055), Y(1 - bh + wy + 0.07)], fill=(220, 205, 170))
-                    d.rectangle([X(bx + bw - 0.055), Y(1 - bh + wy), X(bx + bw - 0.03), Y(1 - bh + wy + 0.07)], fill=(220, 205, 170))
-        # explosion burst on building 4 + smoke
-        ex, ey = X(0.60), Y(0.22)
-        pts = []
-        for i in range(14):
-            a = i * math.pi / 7
-            r = w * 0.075 if i % 2 == 0 else w * 0.032
-            pts.append((ex + math.cos(a) * r, ey + math.sin(a) * r * 0.8))
-        d.polygon(pts, fill=(255, 140, 40), outline=(170, 70, 10))
-        d.ellipse([ex - 6, ey - 5, ex + 6, ey + 5], fill=(255, 212, 84))
+                    d.rectangle([X(bx + 0.03), Y(1 - bh + wy), X(bx + 0.055), Y(1 - bh + wy + 0.07)], fill=(255, 214, 120))
+                    d.rectangle([X(bx + bw - 0.055), Y(1 - bh + wy), X(bx + bw - 0.03), Y(1 - bh + wy + 0.07)], fill=(255, 214, 120))
+        burst(X(0.60), Y(0.22), w * 0.075, w * 0.032, n=14, squash=0.8)
         for (sx, sw) in [(0.26, 0.16), (0.58, 0.20)]:
-            d.ellipse([X(sx), Y(0.02), X(sx + sw), Y(0.30)], fill=(96, 91, 83), outline=(60, 56, 50), width=2)
-            d.ellipse([X(sx + 0.02), Y(0.16), X(sx + sw - 0.02), Y(0.38)], fill=(112, 106, 97))
+            d.ellipse([X(sx), Y(0.02), X(sx + sw), Y(0.30)], fill=(24, 22, 30), outline=(10, 10, 14), width=2)
+            d.ellipse([X(sx + 0.02), Y(0.16), X(sx + sw - 0.02), Y(0.38)], fill=(34, 32, 42))
         for rx in (0.10, 0.30, 0.55, 0.78):
-            d.polygon([(X(rx), y1), (X(rx + 0.05), Y(0.84)), (X(rx + 0.10), y1)], fill=(72, 61, 49), outline=INK, width=2)
+            d.polygon([(X(rx), y1), (X(rx + 0.05), Y(0.84)), (X(rx + 0.10), y1)], fill=(14, 13, 18), outline=INK, width=2)
     elif kind == "sale":
         d.rectangle([x0, y0, x1, y1], fill=(238, 228, 200), outline=LINE, width=2)
         d.rectangle([X(0.08), Y(0.30), X(0.92), y1], fill=(250, 246, 234), outline=LINE, width=2)
@@ -176,7 +184,6 @@ def scene(x0, y0, x1, y1, kind):
         d.rectangle([X(0.45), Y(0.62), X(0.55), y1], fill=(120, 140, 160), outline=LINE, width=2)
         d.rectangle([X(0.14), Y(0.56), X(0.34), Y(0.82)], fill=(200, 216, 228), outline=LINE, width=2)
         d.rectangle([X(0.66), Y(0.56), X(0.86), Y(0.82)], fill=(200, 216, 228), outline=LINE, width=2)
-        # price tags (shapes only, no letters)
         for tx in (0.20, 0.50, 0.74):
             d.polygon([(X(tx), Y(0.58)), (X(tx + 0.09), Y(0.58)), (X(tx + 0.045), Y(0.70))], fill=RED, outline=INK, width=2)
             d.ellipse([X(tx + 0.038), Y(0.595), X(tx + 0.052), Y(0.62)], fill=WHITE)
@@ -229,7 +236,6 @@ def scene(x0, y0, x1, y1, kind):
             sx, sy = X(0.5) + math.cos(a) * w * 0.30, Y(0.42) + math.sin(a) * h * 0.32
             d.ellipse([sx - 3.5, sy - 3.5, sx + 3.5, sy + 3.5], fill=(255, 205, 40), outline=(180, 140, 10), width=1)
         d.ellipse([X(0.26), Y(0.66), X(0.74), Y(0.88)], fill=(16, 30, 58), outline=(255, 205, 40), width=2)
-        # empty chairs facing apart = no deal (shapes only)
         for cxp in (0.34, 0.58):
             d.rectangle([X(cxp), Y(0.48), X(cxp + 0.08), Y(0.62)], fill=(90, 110, 150), outline=INK, width=2)
         d.line([X(0.44), Y(0.52), X(0.56), Y(0.60)], fill=RED, width=3)
@@ -288,20 +294,22 @@ def scene(x0, y0, x1, y1, kind):
             d.line([cx - 13 * s, cy + 5 * s, cx - 26 * s, cy + 9 * s], fill=WHITE, width=2)
         d.polygon([(X(0.80), Y(0.60)), (X(0.86), Y(0.54)), (X(0.90), Y(0.64)),
                    (X(0.87), Y(0.82)), (X(0.81), Y(0.80))], fill=(70, 140, 90), outline=INK, width=2)
+    if overlay:
+        overlay_bar(x0, y1, x1, overlay[0], overlay[1] if len(overlay) > 1 else 12)
 
 
 # ---------------- masthead ----------------
-d.rectangle([0, 0, W, 24], fill=NAVY)
-d.text((14, 5), "THE WORLD IN ONE DAY", font=F(SANS_B, 13), fill=(255, 205, 90))
+d.rectangle([0, 0, SIZE, 24], fill=NAVY)
+d.text((14, 5), "THE WORLD IN ONE DAY", font=F(SANS_B, 13), fill=GOLD_L)
 t = "49 STORIES · 9 REGIONS"
-d.text((W - 14 - tw(t, F(SANS_B, 13)), 5), t, font=F(SANS_B, 13), fill=(255, 205, 90))
+d.text((SIZE - 14 - tw(t, F(SANS_B, 13)), 5), t, font=F(SANS_B, 13), fill=GOLD_L)
 
 mast = F(SERIF_B, 46)
 mt = "Friday 27 November 2026"
-d.text(((W - tw(mt, mast)) / 2, 30), mt, font=mast, fill=NAVY)
+d.text(((SIZE - tw(mt, mast)) / 2, 30), mt, font=mast, fill=NAVY)
 deck = "Kuwait drone strike kills two Italians, Iran blamed · Thanksgiving storm cuts power to 961,000 · Ten killed in Gaza"
 df = F(SERIF_I, 13.5)
-d.text(((W - tw(deck, df)) / 2, 84), deck, font=df, fill=RED)
+d.text(((SIZE - tw(deck, df)) / 2, 84), deck, font=df, fill=RED)
 
 regions = [("EUROPE 12", NAVY2), ("E. ASIA 6", (90, 60, 150)), ("AFRICA 6", (160, 110, 30)),
            ("S/SE ASIA 6", (30, 120, 110)), ("MIDDLE EAST 6", (150, 50, 90)), ("OCEANIA 5", (40, 110, 160)),
@@ -309,36 +317,39 @@ regions = [("EUROPE 12", NAVY2), ("E. ASIA 6", (90, 60, 150)), ("AFRICA 6", (160
 assert sum(int(r.split()[-1]) for r, _ in regions) == 49
 cf = F(SANS_B, 10.5)
 total = sum(tw(r, cf) + 18 for r, _ in regions) + 6 * (len(regions) - 1)
-cx = (W - total) / 2
+cx = (SIZE - total) / 2
 for r, col in regions:
     w = tw(r, cf) + 18
     d.rounded_rectangle([cx, 106, cx + w, 124], 8, fill=col)
     d.text((cx + 9, 109), r, font=cf, fill=WHITE)
     cx += w + 6
 
-d.rectangle([0, 130, W, 150], fill=NAVY)
+d.rectangle([0, 130, SIZE, 150], fill=NAVY)
 utc = [("00:26", "Chess Game 3 drawn"), ("01:00", "NZ final count"), ("01:30", "EU: no deal"),
        ("03:07", "Amazon strikes"), ("11:00", "Black Friday opens"), ("14:30", "Wall St opens")]
-d.text((14, 134), "THE DAY IN UTC", font=F(SANS_B, 11), fill=(255, 205, 90))
+d.text((14, 134), "THE DAY IN UTC", font=F(SANS_B, 11), fill=GOLD_L)
 ux = 140
 for tm, lab in utc:
-    d.text((ux, 134), tm, font=F(SANS_B, 11), fill=(255, 205, 90))
+    d.text((ux, 134), tm, font=F(SANS_B, 11), fill=GOLD_L)
     ux += tw(tm, F(SANS_B, 11)) + 5
     d.text((ux, 135), lab, font=F(SANS_R, 10), fill=WHITE)
     ux += tw(lab, F(SANS_R, 10)) + 16
 
-# ---------------- leads + numbers ----------------
+# ---------------- leads + numbers (polish 1 + 2) ----------------
 LX0, LY0, LH = 12, 158, 214
 NUMW = 218
-LEADW = (W - 24 - NUMW - 8) / 3
+LEADW = (SIZE - 24 - NUMW - 8) / 3
 leads = [
-    (1, "KUWAIT CITY", "DRONE STRIKE", "drone", "Kuwait says Iranian drone killed two Italians",
+    (1, "KUWAIT CITY", "DRONE STRIKE", "drone", ("2 KILLED", 13),
+     "Kuwait says Iranian drone killed two Italians",
      "Two technicians die at an air-defence site Thu night 26 Nov; Tehran denies any role. Wires Fri.",
      "WHY IT MATTERS — First deadly spillover of the Iran war onto a Gulf ally.", "Reuters · BBC", "CLAIM"),
-    (2, "NEW YORK", "STORM", "storm", "Thanksgiving storm cuts power to 961,000 at peak",
+    (2, "NEW YORK", "STORM", "storm", ("961,000 WITHOUT POWER", 11),
+     "Thanksgiving storm cuts power to 961,000 at peak",
      "961,000 lose power at Thu peak; 908,000 still out Fri 02:56 GMT as flights are hit.",
      "WHY IT MATTERS — Holiday travel chaos; outages run into Friday.", "Reuters · PowerOutage.us", "REPORTED"),
-    (3, "GAZA CITY", "STRIKES", "gaza", "Israeli strikes kill 10 Thu; fresh shelling Fri",
+    (3, "GAZA CITY", "STRIKES", "gaza", ("10 KILLED THU", 12),
+     "Israeli strikes kill 10 Thu; fresh shelling Fri",
      "Strikes Thu 26 Nov kill 10; fresh shelling injures civilians Fri. Hamas weighs reply.",
      "WHY IT MATTERS — Strikes strain the ceasefire; conditions worsen for the displaced.", "Reuters · Wafa", "REPORTED"),
 ]
@@ -347,13 +358,13 @@ hf = F(SERIF_B, 15.5)
 bf = F(SANS_R, 10)
 sf = F(SANS_R, 9)
 bff = F(SANS_B, 8)
-for i, (n, city, kick, kind, head, body, why, src, bdg) in enumerate(leads):
+for i, (n, city, kick, kind, ovl, head, body, why, src, bdg) in enumerate(leads):
     x0 = LX0 + i * (LEADW + 6)
     x1 = x0 + LEADW
     d.rectangle([x0, LY0, x1, LY0 + LH], fill=PAPER, outline=LINE, width=1)
     d.text((x0 + 7, LY0 + 4), city, font=kf, fill=NAVY)
     d.text((x1 - 7 - tw(kick, kf), LY0 + 4), kick, font=kf, fill=RED)
-    scene(x0 + 1, LY0 + 19, x1 - 1, LY0 + 78, kind)
+    scene(x0 + 1, LY0 + 19, x1 - 1, LY0 + 78, kind, overlay=ovl)
     pin(x1 - 13, LY0 + 30, n)
     y = draw_lines(x0 + 7, LY0 + 82, wrap(head, hf, LEADW - 14, 3), hf, INK, 18)
     y = draw_lines(x0 + 7, y + 1, wrap(body, bf, LEADW - 14, 3), bf, (50, 48, 44), 12)
@@ -361,48 +372,65 @@ for i, (n, city, kick, kind, head, body, why, src, bdg) in enumerate(leads):
     d.text((x0 + 7, LY0 + LH - 16), src, font=sf, fill=GREY)
     badge(x1 - 7 - (tw(bdg, bff) + 10), LY0 + LH - 17, bdg, bff)
 
-nx0 = W - 12 - NUMW
+nx0 = SIZE - 12 - NUMW
 d.rectangle([nx0, LY0, nx0 + NUMW, LY0 + LH], fill=NAVY)
-d.text((nx0 + 10, LY0 + 7), "THE DAY IN NUMBERS", font=F(SANS_B, 11), fill=(255, 205, 90))
-stats = [("961,000", "without power at storm peak Thu"), ("2", "killed in the Kuwait drone attack"),
-         ("10", "killed in Gaza strikes Thu"), ("$12.9bn", "Black Friday online sales FORECAST"),
-         ("7,000t", "of diesel aboard the tanker off Ibiza"), ("€45bn", "Ukraine loan splitting EU leaders"),
-         ("65/130", "NZ coalition seats, one short"), ("77,000", "UK net migration, lowest since 1997")]
+d.text((nx0 + 10, LY0 + 7), "THE DAY IN NUMBERS", font=F(SANS_B, 11), fill=GOLD_L)
+lead_stats = [("961,000", "without power at storm peak Thu"), ("2", "killed in the Kuwait drone attack"),
+              ("10", "killed in Gaza strikes Thu")]
+other_stats = [("$12.9bn", "Black Friday online sales FORECAST"),
+               ("7,000t", "of diesel aboard the tanker off Ibiza"), ("€45bn", "Ukraine loan splitting EU leaders"),
+               ("65/130", "NZ coalition seats, one short"), ("77,000", "UK net migration, lowest since 1997")]
 sy = LY0 + 25
-for num, lab in stats:
-    d.text((nx0 + 10, sy), num, font=F(SERIF_B, 16), fill=WHITE)
-    d.text((nx0 + 10, sy + 17), lab, font=F(SANS_R, 8), fill=(200, 208, 224))
-    sy += 23.2
+for num, lab in lead_stats:
+    d.text((nx0 + 10, sy), num, font=F(SERIF_B, 20), fill=WHITE)
+    d.text((nx0 + 10, sy + 20), lab, font=F(SANS_R, 8.5), fill=(215, 222, 238))
+    sy += 29
+d.line([nx0 + 10, sy + 1, nx0 + NUMW - 10, sy + 1], fill=GOLD, width=1)
+sy += 5
+for num, lab in other_stats:
+    d.text((nx0 + 10, sy), num, font=F(SERIF_B, 12.5), fill=(225, 230, 242))
+    d.text((nx0 + 10, sy + 13), lab, font=F(SANS_R, 7.8), fill=(185, 194, 214))
+    sy += 19
 
-# ---------------- mediums ----------------
+# ---------------- mediums (polish 3: two-line decks) ----------------
 MY0 = LY0 + LH + 8
-MH = 100
-MW = (W - 24 - 4 * 6) / 5
+MH = 108
+MW = (SIZE - 24 - 4 * 6) / 5
 mediums = [
     (4, "NEW YORK", "SHOPPING", "sale", "Black Friday opens: $12.9bn day ahead",
-     "Adobe forecasts a record day; no tally yet. Fri.", "Adobe · NRF", "FORECAST"),
+     "Adobe forecasts a record day; no tally yet. Fri.",
+     "Forecast only — sales tally lands after weekend.", "Adobe · NRF", "FORECAST"),
     (5, "WELLINGTON", "ELECTION", "parliament", "NZ coalition falls one seat short: 65 of 130",
-     "Final count Fri: one seat short.", "Elections NZ · Reuters", "OFFICIAL"),
+     "Final count Fri: one seat short.",
+     "65 of 130 seats; Elections NZ official count.", "Elections NZ · Reuters", "OFFICIAL"),
     (6, "LONDON", "MIGRATION", "bars", "UK net migration at lowest since 1997",
-     "ONS Thu 26 Nov: 77,000 net inflow.", "ONS · Reuters", "OFFICIAL"),
+     "ONS Thu 26 Nov: 77,000 net inflow.",
+     "Lowest since 1997 on ONS data.", "ONS · Reuters", "OFFICIAL"),
     (7, "IBIZA", "DISASTER", "tanker", "Tanker capsizes off Ibiza with 7,000t diesel",
-     "Wed night capsize; salvage Fri.", "Reuters · BBC", "CONFIRMED"),
+     "Wed night capsize; salvage Fri.",
+     "7,000t diesel aboard; salvage under way Fri.", "Reuters · BBC", "CONFIRMED"),
     (8, "PARIS", "TRIAL", "court", "Depardieu to stand trial over 2018 rape claim",
-     "Court ruling Thu 26 Nov orders trial.", "Reuters · BBC", "CONFIRMED"),
+     "Court ruling Thu 26 Nov orders trial.",
+     "2018 allegation; trial ordered Thu.", "Reuters · BBC", "CONFIRMED"),
     (9, "BRUSSELS", "SUMMIT", "eu", "EU leaders fail on €45bn Ukraine loan",
-     "No deal Fri 01:30 on budget + loan.", "Consilium · Reuters", "CONFIRMED"),
+     "No deal Fri 01:30 on budget + loan.",
+     "€1.6tn budget and €45bn loan both stalled.", "Consilium · Reuters", "CONFIRMED"),
     (10, "BERLIN", "LABOUR", "strike", "Amazon workers strike in 20+ countries",
-     "Walkouts Fri across 20+ countries.", "UNI Global · Sky", "CONFIRMED"),
+     "Walkouts Fri across 20+ countries.",
+     "UNI Global coordinated action Fri.", "UNI Global · Sky", "CONFIRMED"),
     (11, "GENEVA", "CHESS", "chess", "Gukesh–Sindarov draw Game 3, level 1.5–1.5",
-     "Played Thu 26 Nov; Fri rest day.", "ChessBase · FIDE", "CONFIRMED"),
+     "Played Thu 26 Nov; Fri rest day.",
+     "Level 1.5–1.5 after Game 3 draw.", "ChessBase · FIDE", "CONFIRMED"),
     (12, "SHANGHAI", "MARKETS", "stocks", "China stocks surge Friday on Beijing pledge",
-     "+3.7% Fri on Beijing support pledge.", "Reuters", "CONFIRMED"),
+     "+3.7% Fri on Beijing support pledge.",
+     "Beijing support pledge lifts Friday trade.", "Reuters", "CONFIRMED"),
     (13, "TAIPEI", "DEFENCE", "jets", "China sends 30 warplanes on eve of Taiwan vote",
-     "30 warplanes Fri on eve of vote.", "Reuters · MND", "CONFIRMED"),
+     "30 warplanes Fri on eve of vote.",
+     "Taiwan MND count; vote follows Fri.", "Reuters · MND", "CONFIRMED"),
 ]
-mhf = F(SERIF_B, 11)
-mdf = F(SANS_R, 8)
-for i, (n, city, kick, kind, head, dek, src, bdg) in enumerate(mediums):
+mhf = F(SERIF_B, 10.5)
+mdf = F(SANS_R, 7.8)
+for i, (n, city, kick, kind, head, dek1, dek2, src, bdg) in enumerate(mediums):
     r, c = divmod(i, 5)
     x0 = 12 + c * (MW + 6)
     y0 = MY0 + r * (MH + 6)
@@ -410,14 +438,15 @@ for i, (n, city, kick, kind, head, dek, src, bdg) in enumerate(mediums):
     d.rectangle([x0, y0, x1, y0 + MH], fill=PAPER, outline=LINE, width=1)
     d.text((x0 + 5, y0 + 3), city, font=F(SANS_B, 8.5), fill=NAVY)
     d.text((x1 - 5 - tw(kick, F(SANS_B, 8.5)), y0 + 3), kick, font=F(SANS_B, 8.5), fill=RED)
-    scene(x0 + 1, y0 + 15, x1 - 1, y0 + 52, kind)
+    scene(x0 + 1, y0 + 15, x1 - 1, y0 + 49, kind)
     pin(x1 - 10, y0 + 23, n, r=7)
-    yy = draw_lines(x0 + 5, y0 + 55, wrap(head, mhf, MW - 10, 2), mhf, INK, 12.5)
-    draw_lines(x0 + 5, yy, wrap(dek, mdf, MW - 10, 1), mdf, (50, 48, 44), 10)
-    d.text((x0 + 5, y0 + MH - 12), src, font=F(SANS_R, 7.5), fill=GREY)
+    yy = draw_lines(x0 + 5, y0 + 52, wrap(head, mhf, MW - 10, 2), mhf, INK, 11.5)
+    dek = dek1 + " " + dek2
+    draw_lines(x0 + 5, yy + 1, wrap(dek, mdf, MW - 10, 2), mdf, (50, 48, 44), 9.5)
+    d.text((x0 + 5, y0 + MH - 11), src, font=F(SANS_R, 7.5), fill=GREY)
     badge(x1 - 5 - (tw(bdg, F(SANS_B, 7)) + 9), y0 + MH - 13, bdg, F(SANS_B, 7))
 
-# ---------------- briefs + light map ----------------
+# ---------------- briefs + map (polish 5: bigger map pins) ----------------
 BY0 = MY0 + 2 * MH + 6 + 14
 d.text((12, BY0 - 13), "ALSO ON FRIDAY 27 NOVEMBER — 36 MORE STORIES", font=F(SANS_B, 11), fill=NAVY)
 briefs = [
@@ -460,16 +489,17 @@ briefs = [
 ]
 assert len(briefs) == 36, len(briefs)
 MAPW = 380
-BFW = W - 24 - MAPW - 10
+BFW = SIZE - 24 - MAPW - 10
 COLW = BFW / 2
 blf = F(SANS_R, 8.5)
 bnf = F(SANS_B, 8.5)
 rows = (len(briefs) + 1) // 2
+ROW_H = 14.6
 for i, txt in enumerate(briefs):
     col = 0 if i < rows else 1
     row = i if i < rows else i - rows
     x = 12 + col * COLW
-    y = BY0 + 2 + row * 15.5
+    y = BY0 + 2 + row * ROW_H
     d.text((x, y), str(14 + i), font=bnf, fill=RED)
     t = txt
     while tw(t, blf) > COLW - 26 and len(t) > 10:
@@ -478,12 +508,12 @@ for i, txt in enumerate(briefs):
         t = t.rstrip() + "…"
     d.text((x + 22, y), t, font=blf, fill=INK)
 
-mx0 = W - 12 - MAPW
+mx0 = SIZE - 12 - MAPW
 my0 = BY0 - 2
-my1 = BY0 + rows * 15.5 + 6
+my1 = BY0 + rows * ROW_H + 6
 d.rectangle([mx0, my0, mx0 + MAPW, my1], fill=OCEAN, outline=LINE, width=2)
 d.rectangle([mx0, my0, mx0 + MAPW, my0 + 20], fill=NAVY)
-d.text((mx0 + 9, my0 + 4), "WHERE IT HAPPENED", font=F(SANS_B, 10), fill=(255, 205, 90))
+d.text((mx0 + 9, my0 + 4), "WHERE IT HAPPENED", font=F(SANS_B, 10), fill=GOLD_L)
 t = "pins = story numbers"
 d.text((mx0 + MAPW - 9 - tw(t, F(SANS_R, 8)), my0 + 5), t, font=F(SANS_R, 8), fill=(200, 208, 224))
 mw = MAPW - 16
@@ -543,31 +573,33 @@ for lab, (lon, lat) in [("PACIFIC", (-152, -6)), ("ATLANTIC", (-12, -8)), ("INDI
     px, py = MP(lon, lat)
     d.text((px - tw(lab, of) / 2, py), lab, font=of, fill=(80, 110, 150))
 
-pinpos = {1: ((48.0, 29.4), (13, -8)), 2: ((-77.5, 42.8), (-15, -7)), 3: ((34.5, 31.5), (-5, 19)),
-          4: ((-74.0, 40.7), (13, 5)), 5: ((174.8, -41.3), (-16, 6)), 6: ((-0.1, 51.5), (-16, -12)),
-          7: ((1.4, 38.9), (-3, 21)), 8: ((2.35, 48.85), (-18, 3)), 9: ((4.35, 50.85), (4, -16)),
-          10: ((13.4, 52.5), (16, -7)), 11: ((6.14, 46.2), (-19, 17)), 12: ((121.5, 31.2), (-11, -11)),
-          13: ((121.6, 25.0), (14, 8))}
+pinpos = {1: ((48.0, 29.4), (14, -9)), 2: ((-77.5, 42.8), (-17, -8)), 3: ((34.5, 31.5), (-6, 21)),
+          4: ((-74.0, 40.7), (15, 6)), 5: ((174.8, -41.3), (-18, 7)), 6: ((-0.1, 51.5), (-18, -14)),
+          7: ((1.4, 38.9), (-4, 23)), 8: ((2.35, 48.85), (-20, 4)), 9: ((4.35, 50.85), (5, -18)),
+          10: ((13.4, 52.5), (18, -8)), 11: ((6.14, 46.2), (-21, 19)), 12: ((121.5, 31.2), (-13, -13)),
+          13: ((121.6, 25.0), (16, 9))}
 for n, ((lon, lat), (dx, dy)) in pinpos.items():
     tx, ty = MP(lon, lat)
     px, py = tx + dx, ty + dy
     if dx or dy:
         d.line([tx, ty, px, py], fill=RED, width=1)
         d.ellipse([tx - 1.8, ty - 1.8, tx + 1.8, ty + 1.8], fill=RED)
-    pin(px, py, n, r=8)
+    pin(px, py, n, r=10.5)
 d.text((mx0 + 9, my1 - 14), "Pins 1–13 = lead & medium stories · red dot = exact city",
        font=F(SANS_R, 7.5), fill=NAVY2)
 
-# ---------------- DATE CHECK + footer ----------------
+# ---------------- DATE CHECK (polish 4: LEFT OUT first) + footer ----------------
 DY = my1 + 8
-d.rectangle([12, DY, W - 12, DY + 52], outline=RED, width=2)
+d.rectangle([12, DY, SIZE - 12, DY + 50], outline=RED, width=2)
 d.text((20, DY + 5), "DATE CHECK", font=F(SANS_B, 10), fill=RED)
-dc = ("Every story happened or was first reported on Friday 27 November 2026 (in any time zone); "
-      "component dates are shown on each card. LEFT OUT (earlier dates): Bangkok refinery blast Thu 26 Nov · "
-      "Macy's parade postponed Wed 25 Nov · Cairo tanker fire Wed 25 Nov · Hobart stadium cost first ABC 24 Nov · "
-      "Trump GDP probe Thu 26 Nov · ECB De Cos pick Thu 26 Nov · Kim nuclear KCNA Thu 26 Nov · HK fire anniversary Thu 26 Nov.")
-draw_lines(20, DY + 19, wrap(dc, F(SANS_R, 9), W - 40, 3), F(SANS_R, 9), INK, 11)
-fy = DY + 58
+dc = ("LEFT OUT (earlier dates): Bangkok refinery blast Thu 26 Nov · Macy's parade postponed Wed 25 Nov · "
+      "Cairo tanker fire Wed 25 Nov · Hobart stadium cost first ABC 24 Nov · Trump GDP probe Thu 26 Nov · "
+      "ECB De Cos pick Thu 26 Nov · Kim nuclear KCNA Thu 26 Nov · HK fire anniversary Thu 26 Nov. "
+      "Seven consensus stories show their true dates on each card: Kuwait Thu night · Gaza toll Thu · "
+      "storm Thu, 908,000 out Fri 02:56 GMT · UK migration Thu · Ibiza Wed night · Depardieu Thu · chess Thu. "
+      "All other stories happened or were first reported Fri 27 Nov 2026 (any time zone).")
+draw_lines(20, DY + 18, wrap(dc, F(SANS_R, 9), SIZE - 40, 3), F(SANS_R, 9), INK, 10.5)
+fy = DY + 56
 d.text((12, fy), "HOW SURE:  OFFICIAL = official act/data · CONFIRMED = 2+ outlets · REPORTED = attributed · CLAIM = one side's account · FORECAST = scheduled, no result yet",
        font=F(SANS_B, 8.5), fill=NAVY)
 d.text((12, fy + 13), "Sources: Reuters · BBC · AP · ONS · Adobe · Elections NZ · Consilium · WFP · ESPNcricinfo — Scenes are drawn illustrations, not photographs.",
